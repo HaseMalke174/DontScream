@@ -409,7 +409,7 @@
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // Add some ground details
+        // Add ground details
         const groundDetailGeometry = new THREE.PlaneGeometry(100, 100, 20, 20);
         const groundDetailMaterial = new THREE.MeshBasicMaterial({ 
             color: 0x112211,
@@ -640,12 +640,14 @@
         const retryMicButton = document.getElementById('retryMicButton');
         
         async function initAudio() {
+            console.log('Attempting to initialize audio...');
             if (!navigator.mediaDevices) {
                 micEnabled = false;
                 micErrorDiv.innerHTML = '<p>Microphone requires HTTPS or localhost. Run via a local server (e.g., `python -m http.server 8000`) or deploy to an HTTPS server.</p>';
                 micErrorDiv.classList.remove('hidden');
                 micStatusDiv.innerHTML = 'Microphone: Unavailable (no HTTPS)';
                 retryMicButton.classList.remove('hidden');
+                console.error('No media devices available. Ensure HTTPS or localhost.');
                 return;
             }
             
@@ -655,17 +657,15 @@
                     stream = null;
                 }
                 
-                stream = await navigator.mediaDevices.getUserMedia({ 
-                    audio: {
-                        echoCancellation: false,
-                        noiseSuppression: false,
-                        autoGainControl: false
-                    } 
-                });
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                console.log('Microphone stream acquired:', stream);
                 
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                console.log('AudioContext created, state:', audioContext.state);
+                
                 if (audioContext.state === 'suspended') {
                     await audioContext.resume();
+                    console.log('AudioContext resumed');
                 }
                 
                 analyser = audioContext.createAnalyser();
@@ -679,14 +679,18 @@
                 micErrorDiv.classList.add('hidden');
                 micStatusDiv.innerHTML = 'Microphone: Active';
                 retryMicButton.classList.add('hidden');
+                console.log('Microphone initialized successfully');
                 
             } catch (err) {
                 micEnabled = false;
                 console.error('Microphone access error:', err);
                 
                 if (err.name === 'NotAllowedError') {
-                    micErrorDiv.innerHTML = '<p>Microphone permission denied. Allow in browser settings and click "Retry Microphone".</p>';
+                    micErrorDiv.innerHTML = '<p>Microphone permission denied. Allow in browser settings (check address bar or settings) and click "Retry Microphone".</p>';
                     micStatusDiv.innerHTML = 'Microphone: Permission Denied';
+                } else if (err.name === 'NotFoundError') {
+                    micErrorDiv.innerHTML = '<p>No microphone detected. Connect a microphone and click "Retry Microphone".</p>';
+                    micStatusDiv.innerHTML = 'Microphone: No Device Found';
                 } else {
                     micErrorDiv.innerHTML = '<p>Microphone failed: ' + err.message + '. Check device/settings and click "Retry Microphone".</p>';
                     micStatusDiv.innerHTML = 'Microphone: Failed';
@@ -699,9 +703,10 @@
 
         async function checkAndResumeAudio() {
             if (micEnabled && audioContext && audioContext.state === 'suspended') {
+                console.log('Attempting to resume AudioContext...');
                 try {
                     await audioContext.resume();
-                    console.log('Audio context resumed');
+                    console.log('AudioContext resumed, state:', audioContext.state);
                     micStatusDiv.innerHTML = 'Microphone: Active';
                     micErrorDiv.classList.add('hidden');
                     retryMicButton.classList.add('hidden');
@@ -721,15 +726,18 @@
             if (stream) {
                 stream.getTracks().forEach(track => track.stop());
                 stream = null;
+                console.log('Previous stream stopped');
             }
             if (audioContext) {
                 await audioContext.close();
                 audioContext = null;
+                console.log('Previous AudioContext closed');
             }
             await initAudio();
         };
 
         async function startGame() {
+            console.log('Starting game...');
             gameStarted = true;
             document.getElementById('startScreen').classList.add('hidden');
             document.getElementById('instructions').classList.remove('hidden');
@@ -744,6 +752,7 @@
 
             try {
                 document.body.requestPointerLock();
+                console.log('Pointer lock requested');
             } catch (err) {
                 console.error('Pointer lock failed:', err);
                 pointerLockErrorDiv.innerHTML = '<p>Pointer lock blocked. Drag mouse to look. Run locally for full controls.</p>';
@@ -760,6 +769,7 @@
         document.getElementById('startButton').addEventListener('click', startGame);
 
         window.restartGame = function() {
+            console.log('Restarting game...');
             document.getElementById('gameOver').classList.add('hidden');
             document.getElementById('winScreen').classList.add('hidden');
             
@@ -788,6 +798,16 @@
                 artifact.userData.collected = false;
                 artifact.visible = true;
             });
+            
+            // Cleanup audio
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
             
             // Start game again
             startGame();
@@ -843,7 +863,8 @@
                     
                     volume = Math.min(100, (sum / dataArray.length) * 1.5);
                     document.getElementById('volumeLevel').style.width = `${volume}%`;
-                    micStatusDiv.innerHTML = 'Microphone: Active';
+                    micStatusDiv.innerHTML = `Microphone: Active (Volume: ${Math.round(volume)})`;
+                    console.log('Volume detected:', volume);
                     
                 } catch (err) {
                     console.error('Audio processing error:', err);
@@ -859,6 +880,7 @@
                 
                 if (!micEnabled) {
                     micStatusDiv.innerHTML = 'Microphone: Inactive (Fallback)';
+                    console.log('Using fallback volume:', volume);
                 }
             }
 
@@ -940,14 +962,27 @@
 
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) {
+                console.log('Page visible, checking audio...');
                 checkAndResumeAudio();
             }
         });
         
-        document.addEventListener('click', checkAndResumeAudio);
-        document.addEventListener('keydown', checkAndResumeAudio);
-        document.addEventListener('mousemove', checkAndResumeAudio);
-        document.addEventListener('touchstart', checkAndResumeAudio);
+        document.addEventListener('click', () => {
+            console.log('Click detected, checking audio...');
+            checkAndResumeAudio();
+        });
+        document.addEventListener('keydown', () => {
+            console.log('Keydown detected, checking audio...');
+            checkAndResumeAudio();
+        });
+        document.addEventListener('mousemove', () => {
+            console.log('Mousemove detected, checking audio...');
+            checkAndResumeAudio();
+        });
+        document.addEventListener('touchstart', () => {
+            console.log('Touchstart detected, checking audio...');
+            checkAndResumeAudio();
+        });
     </script>
 </body>
 </html>
