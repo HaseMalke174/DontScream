@@ -3,36 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- CSP Meta Tag to Allow Microphone and Three.js (Fixes 'eval' Block) -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; connect-src 'self';">
     <title>Whispers in the Woods</title>
     <style>
-        body { margin: 0; overflow: hidden; }
+        body { margin: 0; overflow: hidden; font-family: 'Courier New', monospace; }
         canvas { display: block; }
+        #ui-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
         #instructions {
             position: absolute;
             top: 20px;
             left: 20px;
-            color: white;
-            font-family: Arial, sans-serif;
-            background: rgba(0, 0, 0, 0.7);
+            color: #aaffaa;
+            background: rgba(0, 20, 0, 0.7);
             padding: 15px;
-            border-radius: 5px;
-            font-size: 14px;
+            border-radius: 8px;
+            border: 1px solid #2a8c2a;
+            max-width: 300px;
+            backdrop-filter: blur(5px);
+            pointer-events: auto;
         }
         #volumeMeter {
             position: absolute;
             bottom: 20px;
             left: 20px;
             width: 200px;
-            height: 20px;
-            background: #333;
-            border: 1px solid white;
+            height: 10px;
+            background: rgba(0, 20, 0, 0.7);
+            border-radius: 5px;
+            border: 1px solid #2a8c2a;
+            overflow: hidden;
         }
         #volumeLevel {
             height: 100%;
-            background: red;
+            background: linear-gradient(to right, #2a8c2a, #ff3333);
             width: 0%;
+            transition: width 0.1s;
         }
         #gameOver {
             display: none;
@@ -40,85 +49,261 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            color: red;
+            color: #ff3333;
             font-size: 48px;
-            font-family: Arial, sans-serif;
             text-align: center;
-            background: rgba(0, 0, 0, 0.8);
-            padding: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            border: 2px solid #ff3333;
+            text-shadow: 0 0 10px #ff0000;
+            z-index: 100;
+            pointer-events: auto;
+        }
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 10, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #aaffaa;
+            z-index: 200;
+            pointer-events: auto;
+        }
+        #startScreen h1 {
+            font-size: 48px;
+            color: #ff3333;
+            text-shadow: 0 0 10px #ff0000;
+            margin-bottom: 20px;
+        }
+        #startScreen p {
+            max-width: 600px;
+            text-align: center;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        #startButton {
+            padding: 15px 40px;
+            background: #2a8c2a;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Courier New', monospace;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        #startButton:hover {
+            background: #3bac3b;
+            transform: scale(1.05);
         }
         #micError {
             position: absolute;
             top: 80px;
             left: 20px;
-            color: yellow;
-            font-family: Arial, sans-serif;
-            background: rgba(0, 0, 0, 0.7);
-            padding: 15px;
+            color: #ffcc00;
+            background: rgba(40, 30, 0, 0.7);
+            padding: 10px;
             border-radius: 5px;
-            max-width: 320px;
-            font-size: 14px;
+            max-width: 300px;
+            border: 1px solid #ffcc00;
+            pointer-events: auto;
         }
         #pointerLockError {
             display: none;
             position: absolute;
             top: 140px;
             left: 20px;
-            color: orange;
-            font-family: Arial, sans-serif;
-            background: rgba(0, 0, 0, 0.7);
-            padding: 15px;
+            color: #ff9900;
+            background: rgba(40, 20, 0, 0.7);
+            padding: 10px;
             border-radius: 5px;
-            max-width: 320px;
-            font-size: 14px;
+            max-width: 300px;
+            border: 1px solid #ff9900;
+            pointer-events: auto;
         }
         #retryMicButton {
             position: absolute;
             top: 200px;
             left: 20px;
-            padding: 12px 24px;
-            background: rgba(50, 50, 50, 0.9);
+            padding: 10px 20px;
+            background: rgba(50, 50, 50, 0.8);
             color: white;
-            border: 2px solid red;
+            border: 2px solid #ff3333;
             border-radius: 5px;
             cursor: pointer;
-            font-family: Arial, sans-serif;
+            font-family: 'Courier New', monospace;
             font-weight: bold;
-            font-size: 16px;
-        }
-        #retryMicButton:hover {
-            background: rgba(100, 0, 0, 0.9);
+            pointer-events: auto;
         }
         #micStatus {
             position: absolute;
-            top: 260px;
+            top: 240px;
             left: 20px;
             color: white;
-            font-family: Arial, sans-serif;
-            background: rgba(0, 0, 0, 0.7);
+            background: rgba(0, 20, 0, 0.7);
             padding: 10px;
             border-radius: 5px;
-            max-width: 320px;
-            font-size: 14px;
+            max-width: 300px;
+            border: 1px solid #2a8c2a;
+            pointer-events: auto;
+        }
+        #objectives {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #aaffaa;
+            background: rgba(0, 20, 0, 0.7);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #2a8c2a;
+            max-width: 250px;
+            backdrop-filter: blur(5px);
+        }
+        #objectives h3 {
+            margin-top: 0;
+            color: #ffcc00;
+            border-bottom: 1px solid #2a8c2a;
+            padding-bottom: 5px;
+        }
+        #objectives ul {
+            padding-left: 20px;
+        }
+        #objectives li {
+            margin-bottom: 8px;
+        }
+        #objectives li.completed {
+            color: #2a8c2a;
+            text-decoration: line-through;
+        }
+        #fearMeter {
+            position: absolute;
+            bottom: 40px;
+            right: 20px;
+            width: 200px;
+            height: 10px;
+            background: rgba(0, 20, 0, 0.7);
+            border-radius: 5px;
+            border: 1px solid #2a8c2a;
+            overflow: hidden;
+        }
+        #fearLevel {
+            height: 100%;
+            background: linear-gradient(to right, #2a8c2a, #ff3333);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        #fearLabel {
+            position: absolute;
+            bottom: 55px;
+            right: 20px;
+            color: #aaffaa;
+            font-size: 12px;
+        }
+        #winScreen {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #2a8c2a;
+            font-size: 48px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            border: 2px solid #2a8c2a;
+            text-shadow: 0 0 10px #00ff00;
+            z-index: 100;
+            pointer-events: auto;
+        }
+        #restartButton {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #2a8c2a;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+        }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        .hidden {
+            display: none !important;
         }
     </style>
 </head>
 <body>
-    <div id="instructions">
-        <p>Move: WASD (W=Forward, S=Backward) | Look: Mouse (Click to lock, or drag if locked fails) | Stay Quiet!</p>
-        <p>The tall man hears you. Speak softly or he will find you.</p>
-        <p>Run locally (http://localhost:8000) for reliable microphone and controls.</p>
+    <div id="ui-container">
+        <div id="startScreen">
+            <h1>WHISPERS IN THE WOODS</h1>
+            <p>You are lost in a haunted forest. A tall, sinister entity hunts you, drawn to sound.<br>
+            Move quietly, avoid making noise, and find the hidden artifacts to escape.</p>
+            <p>CONTROLS: WASD to move | Mouse to look | Click to lock pointer</p>
+            <button id="startButton">BEGIN YOUR NIGHTMARE</button>
+        </div>
+        
+        <div id="instructions" class="hidden">
+            <p>Move: WASD | Look: Mouse | Stay Quiet!</p>
+            <p>The tall man hears you. Speak softly or he will find you.</p>
+        </div>
+        
+        <div id="micError" class="hidden"></div>
+        <div id="pointerLockError" class="hidden"></div>
+        <button id="retryMicButton" class="hidden" onclick="retryAudio()">Retry Microphone</button>
+        <div id="micStatus" class="hidden">Microphone: Initializing...</div>
+        
+        <div id="volumeMeter" class="hidden">
+            <div id="volumeLevel"></div>
+        </div>
+        
+        <div id="objectives" class="hidden">
+            <h3>OBJECTIVES</h3>
+            <ul>
+                <li id="obj1">Find the ancient artifact (0/3)</li>
+                <li id="obj2">Escape the forest</li>
+            </ul>
+        </div>
+        
+        <div id="fearMeter" class="hidden">
+            <div id="fearLevel"></div>
+        </div>
+        <div id="fearLabel" class="hidden">ENTITY AWARENESS</div>
+        
+        <div id="gameOver">
+            Game Over<br>You Were Caught!
+            <button id="restartButton" onclick="restartGame()">TRY AGAIN</button>
+        </div>
+        
+        <div id="winScreen">
+            You Escaped!<br>The forest releases you... for now.
+            <button id="restartButton" onclick="restartGame()">PLAY AGAIN</button>
+        </div>
     </div>
-    <div id="micError"></div>
-    <div id="pointerLockError"></div>
-    <button id="retryMicButton" onclick="retryAudio()">Retry Microphone</button>
-    <div id="micStatus">Microphone: Initializing...</div>
-    <div id="volumeMeter">
-        <div id="volumeLevel"></div>
-    </div>
-    <div id="gameOver">Game Over<br>You Were Caught!</div>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
     <script>
+        // Game state
+        let gameStarted = false;
+        let gameOver = false;
+        let gameWon = false;
+        let artifactsFound = 0;
+        const totalArtifacts = 3;
+        
         // Scene setup
         const scene = new THREE.Scene();
         scene.fog = new THREE.Fog(0x111111, 10, 40);
@@ -141,6 +326,11 @@
         directionalLight.shadow.camera.far = 50;
         scene.add(directionalLight);
 
+        // Add moonlight effect
+        const moonLight = new THREE.DirectionalLight(0x223366, 0.3);
+        moonLight.position.set(-10, 20, -10);
+        scene.add(moonLight);
+
         // Player setup
         camera.position.y = 1.6;
         let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
@@ -152,26 +342,29 @@
         const mouseSensitivity = 0.002;
         let pointerLocked = false;
         const pointerLockErrorDiv = document.getElementById('pointerLockError');
+        
         document.addEventListener('click', () => {
-            if (!pointerLocked) {
+            if (gameStarted && !pointerLocked) {
                 try {
                     document.body.requestPointerLock();
                 } catch (err) {
                     console.error('Pointer lock error:', err);
-                    pointerLockErrorDiv.innerHTML = '<p>Pointer lock blocked (likely sandboxed). Drag mouse to look. Run locally (http://localhost:8000) for full controls.</p>';
-                    pointerLockErrorDiv.style.display = 'block';
+                    pointerLockErrorDiv.innerHTML = '<p>Pointer lock blocked. Drag mouse to look. Run locally for full controls.</p>';
+                    pointerLockErrorDiv.classList.remove('hidden');
                 }
             }
         });
+        
         document.addEventListener('pointerlockchange', () => {
             pointerLocked = document.pointerLockElement === document.body;
-            pointerLockErrorDiv.style.display = pointerLocked ? 'none' : 'block';
+            pointerLockErrorDiv.classList.toggle('hidden', pointerLocked);
         });
+        
         let isDragging = false;
         document.addEventListener('mousedown', () => { isDragging = true; });
         document.addEventListener('mouseup', () => { isDragging = false; });
         document.addEventListener('mousemove', (event) => {
-            if (pointerLocked || isDragging) {
+            if (gameStarted && (pointerLocked || isDragging)) {
                 yaw -= event.movementX * mouseSensitivity;
                 pitch -= event.movementY * mouseSensitivity;
                 pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch));
@@ -182,14 +375,20 @@
 
         // Keyboard controls
         document.addEventListener('keydown', (event) => {
+            if (!gameStarted) return;
             switch (event.code) {
                 case 'KeyW': moveForward = true; break;
                 case 'KeyS': moveBackward = true; break;
                 case 'KeyA': moveLeft = true; break;
                 case 'KeyD': moveRight = true; break;
+                case 'Escape': 
+                    if (pointerLocked) document.exitPointerLock();
+                    break;
             }
         });
+        
         document.addEventListener('keyup', (event) => {
+            if (!gameStarted) return;
             switch (event.code) {
                 case 'KeyW': moveForward = false; break;
                 case 'KeyS': moveBackward = false; break;
@@ -200,16 +399,34 @@
 
         // Ground
         const groundGeometry = new THREE.PlaneGeometry(100, 100);
-        const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x1a2b1a, roughness: 0.8, metalness: 0 });
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x1a2b1a, 
+            roughness: 0.8, 
+            metalness: 0 
+        });
         const ground = new THREE.Mesh(groundGeometry, groundMaterial);
         ground.rotation.x = -Math.PI / 2;
         ground.receiveShadow = true;
         scene.add(ground);
 
+        // Add some ground details
+        const groundDetailGeometry = new THREE.PlaneGeometry(100, 100, 20, 20);
+        const groundDetailMaterial = new THREE.MeshBasicMaterial({ 
+            color: 0x112211,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.1
+        });
+        const groundDetail = new THREE.Mesh(groundDetailGeometry, groundDetailMaterial);
+        groundDetail.rotation.x = -Math.PI / 2;
+        groundDetail.position.y = 0.05;
+        scene.add(groundDetail);
+
         // Eerie trees
         const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x2a1f1f, roughness: 0.9 });
         const branchMaterial = new THREE.MeshStandardMaterial({ color: 0x1f1f1f, roughness: 0.9 });
         const leafMaterial = new THREE.MeshStandardMaterial({ color: 0x121f12, roughness: 1.0, side: THREE.DoubleSide });
+        
         function createEerieTree(x, z) {
             const group = new THREE.Group();
             const trunkHeight = 18 + Math.random() * 7;
@@ -229,6 +446,7 @@
                 Math.random() * 0.15 - 0.075
             );
             group.add(trunk);
+            
             for (let i = 0; i < 10 + Math.floor(Math.random() * 5); i++) {
                 const branchLength = 2.5 + Math.random() * 3;
                 const branchGeometry = new THREE.CylinderGeometry(
@@ -250,6 +468,7 @@
                 branch.castShadow = true;
                 group.add(branch);
             }
+            
             for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) {
                 const leafGeometry = new THREE.PlaneGeometry(1.2 + Math.random() * 0.6, 0.6 + Math.random() * 0.3);
                 const leaves = new THREE.Mesh(leafGeometry, leafMaterial);
@@ -266,12 +485,108 @@
                 leaves.castShadow = true;
                 group.add(leaves);
             }
+            
             group.position.set(x, 0, z);
             scene.add(group);
+            return group;
         }
+
+        // Create trees in clusters rather than randomly scattered
+        const trees = [];
+        for (let i = 0; i < 8; i++) {
+            const clusterX = Math.random() * 60 - 30;
+            const clusterZ = Math.random() * 60 - 30;
+            
+            for (let j = 0; j < 5; j++) {
+                const treeX = clusterX + (Math.random() * 10 - 5);
+                const treeZ = clusterZ + (Math.random() * 10 - 5);
+                trees.push(createEerieTree(treeX, treeZ));
+            }
+        }
+
+        // Add some fog particles
+        function createFogParticle() {
+            const geometry = new THREE.SphereGeometry(0.2 + Math.random() * 0.3, 6, 6);
+            const material = new THREE.MeshBasicMaterial({
+                color: 0xaaaaaa,
+                transparent: true,
+                opacity: 0.2
+            });
+            const particle = new THREE.Mesh(geometry, material);
+            
+            const x = Math.random() * 80 - 40;
+            const z = Math.random() * 80 - 40;
+            const y = Math.random() * 5 + 1;
+            
+            particle.position.set(x, y, z);
+            particle.velocity = Math.random() * 0.01 + 0.005;
+            particle.direction = Math.random() * Math.PI * 2;
+            
+            scene.add(particle);
+            return particle;
+        }
+
+        const fogParticles = [];
         for (let i = 0; i < 30; i++) {
-            createEerieTree(Math.random() * 70 - 35, Math.random() * 70 - 35);
+            fogParticles.push(createFogParticle());
         }
+
+        // Artifacts - collectible items
+        const artifacts = [];
+        const artifactMaterial = new THREE.MeshBasicMaterial({
+            color: 0x44ff44,
+            transparent: true,
+            opacity: 0.8,
+            wireframe: true
+        });
+        
+        function createArtifact(x, z) {
+            const group = new THREE.Group();
+            const geometry = new THREE.TetrahedronGeometry(0.5);
+            const artifact = new THREE.Mesh(geometry, artifactMaterial);
+            artifact.position.y = 1;
+            artifact.rotation.set(
+                Math.random() * Math.PI,
+                Math.random() * Math.PI,
+                Math.random() * Math.PI
+            );
+            
+            // Add a pulsing light
+            const light = new THREE.PointLight(0x44ff44, 0.5, 5);
+            light.position.y = 1;
+            
+            group.add(artifact);
+            group.add(light);
+            group.position.set(x, 0, z);
+            group.userData = { type: 'artifact', collected: false };
+            
+            scene.add(group);
+            return group;
+        }
+        
+        // Place artifacts in specific locations
+        artifacts.push(createArtifact(15, 15));
+        artifacts.push(createArtifact(-20, 10));
+        artifacts.push(createArtifact(5, -25));
+        
+        // Exit portal
+        const exitPortalGeometry = new THREE.RingGeometry(1, 1.5, 32);
+        const exitPortalMaterial = new THREE.MeshBasicMaterial({
+            color: 0x44ff44,
+            transparent: true,
+            opacity: 0.7,
+            side: THREE.DoubleSide
+        });
+        const exitPortal = new THREE.Mesh(exitPortalGeometry, exitPortalMaterial);
+        exitPortal.rotation.x = Math.PI / 2;
+        exitPortal.position.set(0, 0.1, -35);
+        exitPortal.userData = { type: 'exit' };
+        scene.add(exitPortal);
+        
+        // Portal light
+        const portalLight = new THREE.PointLight(0x44ff44, 1, 10);
+        portalLight.position.set(0, 1, -35);
+        scene.add(portalLight);
 
         // Tall scary man
         const entityGroup = new THREE.Group();
@@ -281,12 +596,14 @@
         body.position.y = 2;
         body.castShadow = true;
         entityGroup.add(body);
+        
         const headGeometry = new THREE.SphereGeometry(0.35, 8, 8);
         const headMaterial = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
         const head = new THREE.Mesh(headGeometry, headMaterial);
         head.position.y = 4.5;
         head.castShadow = true;
         entityGroup.add(head);
+        
         for (let arm = 0; arm < 2; arm++) {
             const armGeometry = new THREE.CylinderGeometry(0.1, 0.15, 2.5, 6);
             const arm = new THREE.Mesh(armGeometry, bodyMaterial);
@@ -296,51 +613,76 @@
             arm.castShadow = true;
             entityGroup.add(arm);
         }
+        
+        // Add red eyes
+        const eyeGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+        const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+        const leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+        leftEye.position.set(0.2, 4.5, 0.3);
+        entityGroup.add(leftEye);
+        
+        const rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+        rightEye.position.set(-0.2, 4.5, 0.3);
+        entityGroup.add(rightEye);
+        
         entityGroup.position.set(20, 0, 20);
         scene.add(entityGroup);
         let entity = entityGroup;
         let entitySpeed = 0.05;
+        let entityAwareness = 0;
 
         // Voice detection
         let audioContext, analyser, microphone, volume = 0;
         let micEnabled = false;
         let stream = null;
-        let lastVolume = 0;
-        let volumeStuckCounter = 0;
         const micErrorDiv = document.getElementById('micError');
         const micStatusDiv = document.getElementById('micStatus');
         const retryMicButton = document.getElementById('retryMicButton');
+        
         async function initAudio() {
             if (!navigator.mediaDevices) {
                 micEnabled = false;
-                micErrorDiv.innerHTML = '<p>Microphone requires HTTPS or localhost. Run via a local server (e.g., python -m http.server 8000) and visit http://localhost:8000. Fallback mode active.</p>';
-                micErrorDiv.style.display = 'block';
+                micErrorDiv.innerHTML = '<p>Microphone requires HTTPS or localhost. Run via a local server. Fallback mode active.</p>';
+                micErrorDiv.classList.remove('hidden');
                 micStatusDiv.innerHTML = 'Microphone: Unavailable (no HTTPS)';
-                retryMicButton.style.display = 'block';
+                retryMicButton.classList.remove('hidden');
                 return;
             }
+            
             try {
                 if (stream) {
                     stream.getTracks().forEach(track => track.stop());
                 }
-                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        echoCancellation: false,
+                        noiseSuppression: false,
+                        autoGainControl: false
+                    } 
+                });
+                
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 if (audioContext.state === 'suspended') {
                     await audioContext.resume();
                 }
+                
                 analyser = audioContext.createAnalyser();
                 microphone = audioContext.createMediaStreamSource(stream);
                 microphone.connect(analyser);
-                analyser.fftSize = 512;
-                analyser.smoothingTimeConstant = 0.3;
+                
+                analyser.fftSize = 256;
+                analyser.smoothingTimeConstant = 0.6;
+                
                 micEnabled = true;
-                micErrorDiv.style.display = 'none';
+                micErrorDiv.classList.add('hidden');
                 micStatusDiv.innerHTML = 'Microphone: Active';
-                retryMicButton.style.display = 'none';
-                console.log('Microphone initialized successfully');
+                retryMicButton.classList.add('hidden');
+                
             } catch (err) {
                 micEnabled = false;
                 console.error('Microphone access error:', err);
+                
                 if (err.name === 'NotAllowedError') {
                     micErrorDiv.innerHTML = '<p>Microphone permission denied. Allow in browser settings and click "Retry Microphone".</p>';
                     micStatusDiv.innerHTML = 'Microphone: Permission Denied';
@@ -348,26 +690,26 @@
                     micErrorDiv.innerHTML = '<p>Microphone failed: ' + err.message + '. Check device/settings and click "Retry Microphone".</p>';
                     micStatusDiv.innerHTML = 'Microphone: Failed';
                 }
-                micErrorDiv.style.display = 'block';
-                retryMicButton.style.display = 'block';
+                
+                micErrorDiv.classList.remove('hidden');
+                retryMicButton.classList.remove('hidden');
             }
         }
-        initAudio();
 
         function checkAndResumeAudio() {
             if (micEnabled && audioContext && audioContext.state === 'suspended') {
                 audioContext.resume().then(() => {
                     console.log('Audio context resumed');
                     micStatusDiv.innerHTML = 'Microphone: Active';
-                    micErrorDiv.style.display = 'none';
-                    retryMicButton.style.display = 'none';
+                    micErrorDiv.classList.add('hidden');
+                    retryMicButton.classList.add('hidden');
                 }).catch(err => {
                     console.error('Audio resume failed:', err);
                     micEnabled = false;
                     micErrorDiv.innerHTML = '<p>Microphone stopped. Click "Retry Microphone" or check settings.</p>';
                     micStatusDiv.innerHTML = 'Microphone: Suspended';
-                    micErrorDiv.style.display = 'block';
-                    retryMicButton.style.display = 'block';
+                    micErrorDiv.classList.remove('hidden');
+                    retryMicButton.classList.remove('hidden');
                 });
             }
         }
@@ -377,12 +719,68 @@
             await initAudio();
         };
 
-        // Game state
-        let gameOver = false;
+        // Start game function
+        function startGame() {
+            gameStarted = true;
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('instructions').classList.remove('hidden');
+            document.getElementById('volumeMeter').classList.remove('hidden');
+            document.getElementById('objectives').classList.remove('hidden');
+            document.getElementById('fearMeter').classList.remove('hidden');
+            document.getElementById('fearLabel').classList.remove('hidden');
+            document.getElementById('micStatus').classList.remove('hidden');
+            
+            try {
+                document.body.requestPointerLock();
+            } catch (err) {
+                console.error('Pointer lock failed:', err);
+            }
+            
+            // Start with entity far away
+            entity.position.set(30, 0, 30);
+        }
+
+        document.getElementById('startButton').addEventListener('click', startGame);
+
+        // Restart game function
+        window.restartGame = function() {
+            document.getElementById('gameOver').classList.add('hidden');
+            document.getElementById('winScreen').classList.add('hidden');
+            
+            // Reset game state
+            gameOver = false;
+            gameWon = false;
+            artifactsFound = 0;
+            entityAwareness = 0;
+            
+            // Reset objectives
+            document.getElementById('obj1').textContent = 'Find the ancient artifact (0/3)';
+            document.getElementById('obj1').className = '';
+            document.getElementById('obj2').className = '';
+            
+            // Reset player position
+            camera.position.set(0, 1.6, 0);
+            yaw = 0;
+            pitch = 0;
+            camera.rotation.set(0, 0, 0);
+            
+            // Reset entity position
+            entity.position.set(30, 0, 30);
+            
+            // Reset artifacts
+            artifacts.forEach(artifact => {
+                artifact.userData.collected = false;
+                artifact.visible = true;
+            });
+            
+            // Start game again
+            startGame();
+            animate();
+        };
 
         // Animation loop
         function animate() {
-            if (gameOver) return;
+            if (gameOver || !gameStarted) return;
             requestAnimationFrame(animate);
 
             checkAndResumeAudio();
@@ -393,68 +791,134 @@
             if (moveBackward) velocity.z += speed;
             if (moveLeft) velocity.x -= speed;
             if (moveRight) velocity.x += speed;
+            
             const cosYaw = Math.cos(yaw);
             const sinYaw = Math.sin(yaw);
             const moveX = velocity.x * cosYaw + velocity.z * sinYaw;
             const moveZ = velocity.z * cosYaw - velocity.x * sinYaw;
+            
             camera.position.x += moveX;
             camera.position.z += moveZ;
+            
+            // Keep player within bounds
+            camera.position.x = Math.max(-45, Math.min(45, camera.position.x));
+            camera.position.z = Math.max(-45, Math.min(45, camera.position.z));
+
+            // Animate fog particles
+            fogParticles.forEach(particle => {
+                particle.position.x += Math.cos(particle.direction) * particle.velocity;
+                particle.position.z += Math.sin(particle.direction) * particle.velocity;
+                
+                // Wrap around if out of bounds
+                if (particle.position.x < -40) particle.position.x = 40;
+                if (particle.position.x > 40) particle.position.x = -40;
+                if (particle.position.z < -40) particle.position.z = 40;
+                if (particle.position.z > 40) particle.position.z = -40;
+            });
 
             // Voice detection
             if (micEnabled && analyser && audioContext.state !== 'suspended') {
                 try {
                     const dataArray = new Uint8Array(analyser.frequencyBinCount);
                     analyser.getByteFrequencyData(dataArray);
-                    volume = Math.min(100, (dataArray.reduce((a, b) => a + b, 0) / dataArray.length) * 2);
-                    console.log('Raw audio data:', dataArray.slice(0, 10), 'Volume:', volume);
+                    
+                    // Calculate volume with more sensitivity to quiet sounds
+                    let sum = 0;
+                    for (let i = 0; i < dataArray.length; i++) {
+                        sum += dataArray[i];
+                    }
+                    
+                    volume = Math.min(100, (sum / dataArray.length) * 1.5);
                     document.getElementById('volumeLevel').style.width = `${volume}%`;
                     micStatusDiv.innerHTML = 'Microphone: Active';
-                    // Check if volume is stuck
-                    if (volume === lastVolume && volume !== 0) {
-                        volumeStuckCounter++;
-                        if (volumeStuckCounter > 120) { // ~2s at 60fps
-                            micEnabled = false;
-                            micErrorDiv.innerHTML = '<p>Volume bar stuck. Click "Retry Microphone" or check mic settings.</p>';
-                            micStatusDiv.innerHTML = 'Microphone: Stuck';
-                            micErrorDiv.style.display = 'block';
-                            retryMicButton.style.display = 'block';
-                        }
-                    } else {
-                        volumeStuckCounter = 0;
-                    }
-                    lastVolume = volume;
+                    
                 } catch (err) {
                     console.error('Audio processing error:', err);
                     micEnabled = false;
-                    micErrorDiv.innerHTML = '<p>Microphone error: ' + err.message + '. Click "Retry Microphone".</p>';
                     micStatusDiv.innerHTML = 'Microphone: Failed';
-                    micErrorDiv.style.display = 'block';
-                    retryMicButton.style.display = 'block';
+                    micErrorDiv.innerHTML = '<p>Microphone error: ' + err.message + '. Click "Retry Microphone".</p>';
+                    micErrorDiv.classList.remove('hidden');
+                    retryMicButton.classList.remove('hidden');
                 }
             } else {
-                volume = 10;
+                // Fallback volume when mic is not available
+                volume = moveForward || moveBackward || moveLeft || moveRight ? 15 : 5;
                 document.getElementById('volumeLevel').style.width = `${volume}%`;
+                
                 if (!micEnabled) {
                     micStatusDiv.innerHTML = 'Microphone: Inactive (Fallback)';
                 }
             }
 
-            // Entity movement
-            const distance = camera.position.distanceTo(entity.position);
-            if (volume > 15) {
-                const directionToPlayer = camera.position.clone().sub(entity.position).normalize();
-                entity.position.add(directionToPlayer.multiplyScalar(entitySpeed * (volume / 50)));
+            // Entity movement and awareness
+            const distanceToPlayer = camera.position.distanceTo(entity.position);
+            
+            if (volume > 10) {
+                // Increase entity awareness based on volume and distance
+                entityAwareness += (volume / 100) * (30 / Math.max(5, distanceToPlayer));
+                entityAwareness = Math.min(100, entityAwareness);
+                
+                // Move toward player if aware
+                if (entityAwareness > 20) {
+                    const directionToPlayer = camera.position.clone().sub(entity.position).normalize();
+                    const moveSpeed = entitySpeed * (entityAwareness / 100);
+                    entity.position.add(directionToPlayer.multiplyScalar(moveSpeed));
+                }
+                
+                // Look at player
                 entity.lookAt(camera.position);
-            } else if (!micEnabled) {
-                const directionToPlayer = camera.position.clone().sub(entity.position).normalize();
-                entity.position.add(directionToPlayer.multiplyScalar(entitySpeed * 0.5));
-                entity.lookAt(camera.position);
+            } else {
+                // Gradually lose awareness when quiet
+                entityAwareness = Math.max(0, entityAwareness - 0.5);
+                
+                // Wander randomly when not aware
+                if (entityAwareness < 10) {
+                    entity.position.x += (Math.random() - 0.5) * 0.1;
+                    entity.position.z += (Math.random() - 0.5) * 0.1;
+                }
             }
-
-            // Collision detection
-            if (distance < 2) {
+            
+            // Update fear meter
+            document.getElementById('fearLevel').style.width = `${entityAwareness}%`;
+            
+            // Check for artifact collection
+            artifacts.forEach(artifact => {
+                if (!artifact.userData.collected) {
+                    const distance = camera.position.distanceTo(artifact.position);
+                    if (distance < 2) {
+                        artifact.userData.collected = true;
+                        artifact.visible = false;
+                        artifactsFound++;
+                        
+                        // Update objective
+                        document.getElementById('obj1').textContent = `Find the ancient artifact (${artifactsFound}/${totalArtifacts})`;
+                        
+                        if (artifactsFound >= totalArtifacts) {
+                            document.getElementById('obj1').className = 'completed';
+                        }
+                        
+                        // Briefly increase entity awareness when collecting artifact
+                        entityAwareness = Math.min(100, entityAwareness + 30);
+                    }
+                }
+            });
+            
+            // Check for exit portal
+            const exitDistance = camera.position.distanceTo(exitPortal.position);
+            if (exitDistance < 3 && artifactsFound >= totalArtifacts) {
+                gameWon = true;
+                document.getElementById('winScreen').classList.remove('hidden');
+                document.exitPointerLock();
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                }
+                return;
+            }
+            
+            // Collision detection with entity
+            if (distanceToPlayer < 3) {
                 gameOver = true;
-                document.getElementById('gameOver').style.display = 'block';
+                document.getElementById('gameOver').classList.remove('hidden');
                 document.exitPointerLock();
                 if (stream) {
                     stream.getTracks().forEach(track => track.stop());
@@ -463,7 +927,6 @@
 
             renderer.render(scene, camera);
         }
-        animate();
 
         // Handle window resize
         window.addEventListener('resize', () => {
@@ -478,12 +941,11 @@
                 checkAndResumeAudio();
             }
         });
+        
         document.addEventListener('click', checkAndResumeAudio);
         document.addEventListener('keydown', checkAndResumeAudio);
         document.addEventListener('mousemove', checkAndResumeAudio);
         document.addEventListener('touchstart', checkAndResumeAudio);
-        document.addEventListener('wheel', checkAndResumeAudio);
-        document.addEventListener('touchmove', checkAndResumeAudio);
     </script>
 </body>
 </html>
